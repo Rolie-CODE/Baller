@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Navigate, useLocation } from "react-router-dom";
+import { Navigate, useLocation, useSearchParams } from "react-router-dom";
 import type { Role } from "@/api/types";
 import { useAuth } from "./context";
 import { PageSkeleton } from "@/components/ui/skeleton";
@@ -23,8 +23,9 @@ export function RequireAuth({ children, roles }: { children: ReactNode; roles?: 
 /** Pages such as login and sign-up that make no sense once signed in. */
 export function GuestOnly({ children }: { children: ReactNode }) {
   const { user, status } = useAuth();
+  const [params] = useSearchParams();
   if (status === "loading") return <PageSkeleton />;
-  if (user) return <Navigate to="/dashboard" replace />;
+  if (user) return <Navigate to={safeNext(params.get("next"))} replace />;
   return <>{children}</>;
 }
 
