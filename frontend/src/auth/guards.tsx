@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Navigate, useLocation, useSearchParams } from "react-router-dom";
 import type { Role } from "@/api/types";
 import { useAuth } from "./context";
@@ -20,12 +20,24 @@ export function RequireAuth({ children, roles }: { children: ReactNode; roles?: 
   return <>{children}</>;
 }
 
-/** Pages such as login and sign-up that make no sense once signed in. */
+/**
+ * Pages such as login and sign-up that make no sense once signed in.
+ * Someone who arrives already signed in (or whose saved session loads) is sent on.
+ * Someone who signs in on this page is left alone: the page decides where they go next
+ * (onboarding after sign-up, the ?next= page after login).
+ */
 export function GuestOnly({ children }: { children: ReactNode }) {
   const { user, status } = useAuth();
   const [params] = useSearchParams();
+  const [prevStatus, setPrevStatus] = useState(status);
+  const [redirect, setRedirect] = useState(status === "authenticated");
+  if (status !== prevStatus) {
+    setPrevStatus(status);
+    if (prevStatus === "loading" && status === "authenticated") setRedirect(true);
+  }
+
   if (status === "loading") return <PageSkeleton />;
-  if (user) return <Navigate to={safeNext(params.get("next"))} replace />;
+  if (user && redirect) return <Navigate to={safeNext(params.get("next"))} replace />;
   return <>{children}</>;
 }
 

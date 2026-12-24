@@ -39,6 +39,7 @@ export function RecentlyViewed({ excludeId }: { excludeId?: number }) {
                     alt={`Photo of ${r.first_name} ${r.last_name}`}
                     first={r.first_name}
                     last={r.last_name}
+                    variant="subtle"
                     className="aspect-square w-full rounded-2xl transition-transform group-hover:-translate-y-1"
                   />
                   <PositionBadge position={r.position} className="absolute bottom-1.5 left-1.5" />

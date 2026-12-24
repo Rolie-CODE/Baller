@@ -58,6 +58,7 @@ export function PlayerCard({ player, footer, className }: { player: PlayerCardDa
             alt={`Photo of ${name}`}
             first={player.first_name}
             last={player.last_name}
+            variant="subtle"
             className="h-full w-full transition-transform duration-300 group-hover:scale-105"
             textClassName="text-5xl"
           />

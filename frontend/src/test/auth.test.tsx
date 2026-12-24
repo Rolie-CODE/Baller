@@ -76,3 +76,28 @@ describe("auth flow", () => {
     expect(screen.getByRole("link", { name: "Create an account" })).toHaveAttribute("href", "/signup?next=%2Fdashboard");
   });
 });
+
+describe("sign-up flow", () => {
+  it("signs up, logs in and sends a new player to onboarding", async () => {
+    mockApi({
+      "POST /auth/register": { status: 201, body: makeUser({ username: "newbie" }) },
+      "POST /auth/login": { body: { access_token: "tok-new", token_type: "bearer" } },
+      "GET /auth/me": { body: makeUser({ id: 7, username: "newbie" }) },
+      "GET /players": { body: [] },
+      "GET /schools": { body: [] },
+    });
+    renderWithProviders(<AppRoutes />, { route: "/signup" });
+    await userEvent.type(await screen.findByLabelText("Username"), "newbie");
+    await userEvent.type(screen.getByLabelText("Email"), "newbie@example.com");
+    await userEvent.type(screen.getByLabelText("Password"), "secret1");
+    await userEvent.click(screen.getByRole("button", { name: "Create account" }));
+    expect(await screen.findByRole("heading", { name: "Who are you on the court?" })).toBeInTheDocument();
+  });
+
+  it("sends someone already signed in away from the login page", async () => {
+    localStorage.setItem("baller.token", "tok");
+    mockApi({ "GET /auth/me": { body: makeUser() }, "GET /players": { body: [] } });
+    renderWithProviders(<AppRoutes />, { route: "/login?next=%2Frankings" });
+    expect(await screen.findByRole("heading", { name: "Position rankings" })).toBeInTheDocument();
+  });
+});
