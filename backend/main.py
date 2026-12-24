@@ -1,10 +1,12 @@
 from datetime import date
 
 from fastapi import FastAPI, Depends, HTTPException, status, Query
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy import or_
 from sqlalchemy.orm import Session, joinedload
 
+from config import CORS_ORIGINS
 from database import engine, SessionLocal
 import models
 from schemas import (
@@ -51,6 +53,15 @@ models.Base.metadata.create_all(bind=engine)
 seed_initial_schools()
 
 app = FastAPI(title="Basketball Platform API", version="1.0.0")
+
+# Allow only the browser origins listed in CORS_ORIGINS (see config.py)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=CORS_ORIGINS,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/login", auto_error=False)
 

@@ -1,0 +1,102 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Design tokens. Light values first, dark overrides below (dark is the default theme). */
+:root {
+  --bg: #f5f4f0;
+  --surface: #ffffff;
+  --surface-2: #ecebe6;
+  --border: #dcdad3;
+  --fg: #14161c;
+  --muted: #565b66;
+  --primary: #ff6b1a;      /* court orange, used as a fill */
+  --primary-fg: #1a0d05;   /* text on the orange fill */
+  --primary-ink: #b3440a;  /* orange used as text: AA on light surfaces */
+  --accent: #2b59ff;
+  --success: #12804a;
+  --danger: #c3262f;
+  --ring: #2b59ff;
+  color-scheme: light;
+}
+
+.dark {
+  --bg: #0a0c11;
+  --surface: #12151d;
+  --surface-2: #1a1f2a;
+  --border: #262c39;
+  --fg: #f2f3f5;
+  --muted: #9aa2b1;
+  --primary: #ff6b1a;
+  --primary-fg: #1a0d05;
+  --primary-ink: #ff8a47;
+  --accent: #7d9bff;
+  --success: #3ccf86;
+  --danger: #ff6b72;
+  --ring: #ffb07a;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-border: var(--border);
+  --color-fg: var(--fg);
+  --color-muted: var(--muted);
+  --color-primary: var(--primary);
+  --color-primary-fg: var(--primary-fg);
+  --color-primary-ink: var(--primary-ink);
+  --color-accent: var(--accent);
+  --color-success: var(--success);
+  --color-danger: var(--danger);
+  --color-ring: var(--ring);
+  --font-sans: "Inter", "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-display: "Archivo Black", "Arial Black", "Segoe UI Black", "Inter", system-ui, sans-serif;
+}
+
+@layer base {
+  html {
+    background: var(--bg);
+    color: var(--fg);
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    @apply min-h-dvh font-sans antialiased;
+  }
+  :focus-visible {
+    outline: 3px solid var(--ring);
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
+  ::selection {
+    background: var(--primary);
+    color: var(--primary-fg);
+  }
+}
+
+@utility font-display {
+  font-family: var(--font-display);
+  letter-spacing: -0.02em;
+}
+
+/* Diagonal court-line texture used behind hero sections */
+@utility court-texture {
+  background-image:
+    radial-gradient(circle at 85% -10%, color-mix(in oklab, var(--primary) 28%, transparent), transparent 55%),
+    radial-gradient(circle at -10% 110%, color-mix(in oklab, var(--accent) 20%, transparent), transparent 50%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
