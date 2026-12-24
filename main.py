@@ -1,3 +1,5 @@
+from datetime import date
+
 from fastapi import FastAPI, Depends, HTTPException, status, Query
 from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy import or_
@@ -710,6 +712,8 @@ def remove_player_from_team(
             detail="Player is not an active member of this team"
         )
 
-    db.delete(membership)
+    # Soft-remove: keep the row so the player's team history is preserved
+    membership.is_active = False
+    membership.end_date = date.today()
     db.commit()
     return None
