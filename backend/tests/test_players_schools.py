@@ -1,25 +1,6 @@
 import pytest
-from tests.conftest import TestingSessionLocal
+from tests.conftest import create_token
 import models
-from security import hash_password
-
-
-def create_token(client, username, email, password, role="PLAYER"):
-    db = TestingSessionLocal()
-    user = models.User(
-        username=username,
-        email=email,
-        password_hash=hash_password(password),
-        role=role,
-        is_active=True
-    )
-    db.add(user)
-    db.commit()
-    db.refresh(user)
-    db.close()
-
-    res = client.post("/auth/login", json={"username": username, "password": password})
-    return res.json()["access_token"]
 
 
 # ==========================================
@@ -210,3 +191,53 @@ def test_update_player_profile_authorization(client):
     # 4. Admin can delete
     del_res = client.delete(f"/players/{player_id}", headers={"Authorization": f"Bearer {admin_token}"})
     assert del_res.status_code == 204
+
+
+# ==========================================
+# PATCH behaviour: clearing optional fields
+# ==========================================
+
+def test_patch_player_can_clear_optional_fields(client):
+    token = create_token(client, "clearer", "clearer@test.com", "pass123", role="PLAYER")
+    headers = {"Authorization": f"Bearer {token}"}
+    player_id = client.post(
+        "/players",
+        json={"first_name": "Clear", "last_name": "Me", "position": "PF", "school_id": 1, "bio": "Old bio", "jersey_number": 5},
+        headers=headers,
+    ).json()["id"]
+
+    res = client.patch(f"/players/{player_id}", json={"bio": None, "school_id": None}, headers=headers)
+    assert res.status_code == 200
+    data = res.json()
+    assert data["bio"] is None
+    assert data["school_id"] is None
+    assert data["school"] is None
+    # Fields not sent are left alone
+    assert data["jersey_number"] == 5
+    assert data["first_name"] == "Clear"
+
+
+def test_patch_player_cannot_clear_required_fields(client):
+    token = create_token(client, "required", "required@test.com", "pass123", role="PLAYER")
+    headers = {"Authorization": f"Bearer {token}"}
+    player_id = client.post(
+        "/players", json={"first_name": "Keep", "last_name": "Name", "position": "C"}, headers=headers
+    ).json()["id"]
+
+    res = client.patch(f"/players/{player_id}", json={"first_name": None}, headers=headers)
+    assert res.status_code == 422
+    assert "first_name" in res.json()["detail"]
+    assert client.get(f"/players/{player_id}").json()["first_name"] == "Keep"
+
+
+def test_patch_school_can_clear_location_but_not_name(client):
+    admin_token = create_token(client, "admin_clear", "admin_clear@test.com", "adminpass", role="ADMIN")
+    headers = {"Authorization": f"Bearer {admin_token}"}
+    client.patch("/schools/1", json={"location": "Legon"}, headers=headers)
+
+    res = client.patch("/schools/1", json={"location": None}, headers=headers)
+    assert res.status_code == 200
+    assert res.json()["location"] is None
+    assert res.json()["name"] == "University of Ghana"
+
+    assert client.patch("/schools/1", json={"name": None}, headers=headers).status_code == 422

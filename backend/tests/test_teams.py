@@ -1,25 +1,6 @@
 import pytest
-from tests.conftest import TestingSessionLocal
+from tests.conftest import create_token
 import models
-from security import hash_password
-
-
-def create_token(client, username, email, password, role="PLAYER"):
-    db = TestingSessionLocal()
-    user = models.User(
-        username=username,
-        email=email,
-        password_hash=hash_password(password),
-        role=role,
-        is_active=True
-    )
-    db.add(user)
-    db.commit()
-    db.refresh(user)
-    db.close()
-
-    res = client.post("/auth/login", json={"username": username, "password": password})
-    return res.json()["access_token"]
 
 
 # ============================================================
