@@ -117,6 +117,22 @@ def require_coach_or_admin(current_user: models.User = Depends(get_current_user)
     return current_user
 
 
+def get_update_data(update_in, required_fields: set[str]) -> dict:
+    """Return only the fields the client sent in a PATCH body.
+
+    Optional fields may be sent as null to clear them. Required fields
+    (e.g. a name) cannot be cleared, so null for those is rejected.
+    """
+    data = update_in.model_dump(exclude_unset=True)
+    cleared_required = sorted(f for f in required_fields if f in data and data[f] is None)
+    if cleared_required:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=f"These fields cannot be empty: {', '.join(cleared_required)}"
+        )
+    return data
+
+
 @app.get("/")
 def home():
     return {"message": "Hello Rolie - Basketball Platform API"}
@@ -296,21 +312,18 @@ def update_school(
             detail="Coaches can only update the school they created"
         )
 
-    if school_in.name is not None and school_in.name != school.name:
-        dup = db.query(models.School).filter(models.School.name == school_in.name).first()
+    data = get_update_data(school_in, required_fields={"name"})
+
+    if "name" in data and data["name"] != school.name:
+        dup = db.query(models.School).filter(models.School.name == data["name"]).first()
         if dup:
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
                 detail="A school with this name already exists"
             )
-        school.name = school_in.name
 
-    if school_in.location is not None:
-        school.location = school_in.location
-    if school_in.description is not None:
-        school.description = school_in.description
-    if school_in.logo_url is not None:
-        school.logo_url = school_in.logo_url
+    for field, value in data.items():
+        setattr(school, field, value)
 
     db.commit()
     db.refresh(school)
@@ -447,30 +460,19 @@ def update_player_profile(
             detail="Not authorized to update this profile"
         )
 
-    if player_in.school_id is not None:
-        school = db.query(models.School).filter(models.School.id == player_in.school_id).first()
+    data = get_update_data(player_in, required_fields={"first_name", "last_name", "position"})
+
+    # school_id may be set to null to leave a school; otherwise the school must exist
+    if data.get("school_id") is not None:
+        school = db.query(models.School).filter(models.School.id == data["school_id"]).first()
         if not school:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="School not found")
-        profile.school_id = player_in.school_id
 
-    if player_in.first_name is not None:
-        profile.first_name = player_in.first_name
-    if player_in.last_name is not None:
-        profile.last_name = player_in.last_name
-    if player_in.date_of_birth is not None:
-        profile.date_of_birth = player_in.date_of_birth
-    if player_in.height is not None:
-        profile.height = player_in.height
-    if player_in.weight is not None:
-        profile.weight = player_in.weight
-    if player_in.position is not None:
-        profile.position = player_in.position.value
-    if player_in.jersey_number is not None:
-        profile.jersey_number = player_in.jersey_number
-    if player_in.bio is not None:
-        profile.bio = player_in.bio
-    if player_in.profile_image_url is not None:
-        profile.profile_image_url = player_in.profile_image_url
+    if "position" in data:
+        data["position"] = data["position"].value
+
+    for field, value in data.items():
+        setattr(profile, field, value)
 
     db.commit()
     db.refresh(profile)
@@ -581,10 +583,9 @@ def update_team(
             detail="Coaches can only update teams for their own school"
         )
 
-    if team_in.name is not None:
-        team.name = team_in.name
-    if team_in.description is not None:
-        team.description = team_in.description
+    data = get_update_data(team_in, required_fields={"name"})
+    for field, value in data.items():
+        setattr(team, field, value)
 
     db.commit()
     db.refresh(team)
