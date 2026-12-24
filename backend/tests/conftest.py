@@ -6,10 +6,10 @@ from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from database import Base
+from security import hash_password
 from main import app, get_db
 import models
 
-SQLALCHEMY_DATABASE_URL = "sqlite:///:memory:"
 TEST_DB_PATH = "./test.db"
 SQLALCHEMY_DATABASE_URL = f"sqlite:///{TEST_DB_PATH}"
 
@@ -80,3 +80,21 @@ def db_session():
         yield db
     finally:
         db.close()
+
+
+def create_token(client, username, email, password, role="PLAYER"):
+    """Create a user directly in the test DB and return a login token for them."""
+    db = TestingSessionLocal()
+    user = models.User(
+        username=username,
+        email=email,
+        password_hash=hash_password(password),
+        role=role,
+        is_active=True
+    )
+    db.add(user)
+    db.commit()
+    db.close()
+
+    res = client.post("/auth/login", json={"username": username, "password": password})
+    return res.json()["access_token"]
