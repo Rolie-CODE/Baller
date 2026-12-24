@@ -162,3 +162,36 @@ def test_team_crud_and_roster_management(client):
     roster_res2 = client.get(f"/teams/{team_id}/players")
     assert len(roster_res2.json()) == 0
 
+
+def test_removed_player_keeps_team_history(client, db_session):
+    coach_token = create_token(client, "coach_hist", "hist@coach.com", "pass123", role="COACH")
+    player_token = create_token(client, "hist_player", "hist@player.com", "pass123", role="PLAYER")
+    headers = {"Authorization": f"Bearer {coach_token}"}
+
+    school_id = client.post("/schools", json={"name": "History Academy"}, headers=headers).json()["id"]
+    player_id = client.post(
+        "/players",
+        json={"first_name": "Old", "last_name": "Timer", "position": "SG", "school_id": school_id},
+        headers={"Authorization": f"Bearer {player_token}"},
+    ).json()["id"]
+    team_id = client.post("/teams", json={"name": "History Team", "school_id": school_id}, headers=headers).json()["id"]
+
+    client.post(f"/teams/{team_id}/players", json={"player_id": player_id}, headers=headers)
+    res = client.delete(f"/teams/{team_id}/players/{player_id}", headers=headers)
+    assert res.status_code == 204
+
+    # Membership row still exists, marked inactive with an end date
+    memberships = db_session.query(models.TeamMembership).filter_by(team_id=team_id, player_id=player_id).all()
+    assert len(memberships) == 1
+    assert memberships[0].is_active is False
+    assert memberships[0].end_date is not None
+
+    # Removing again -> 404 (no active membership)
+    assert client.delete(f"/teams/{team_id}/players/{player_id}", headers=headers).status_code == 404
+
+    # Player can rejoin later; history now has two rows
+    rejoin = client.post(f"/teams/{team_id}/players", json={"player_id": player_id}, headers=headers)
+    assert rejoin.status_code == 201
+    db_session.expire_all()
+    assert db_session.query(models.TeamMembership).filter_by(team_id=team_id, player_id=player_id).count() == 2
+
